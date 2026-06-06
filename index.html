@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mergulhão Lancheria - Cardápio Online</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --primary: #6650a4;
+            --on-primary: #ffffff;
+            --primary-container: #eaddff;
+            --on-primary-container: #21005d;
+            --surface: #fef7ff;
+            --on-surface: #1d1b20;
+            --surface-variant: #e7e0eb;
+            --on-surface-variant: #49454f;
+        }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: var(--surface); color: var(--on-surface); -webkit-tap-highlight-color: transparent; }
+        .m3-card { background-color: #ffffff; border-radius: 28px; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+        .m3-card:active { transform: scale(0.96); background-color: var(--surface-variant); }
+        .m3-button-filled { background-color: var(--primary); color: var(--on-primary); border-radius: 100px; padding: 10px 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .m3-button-tonal { background-color: var(--primary-container); color: var(--on-primary-container); border-radius: 100px; padding: 10px 24px; font-weight: 600; }
+        .category-chip { padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 800; white-space: nowrap; transition: 0.3s; color: var(--on-surface-variant); border-bottom: 3px solid transparent; text-transform: uppercase; }
+        .category-chip.active { color: var(--primary); border-bottom-color: var(--primary); }
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .fab-cart { background-color: var(--primary-container); color: var(--on-primary-container); border-radius: 16px; padding: 16px 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); display: flex; align-items: center; gap: 12px; transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .elevation-1 { box-shadow: 0px 1px 3px 1px rgba(0, 0, 0, 0.15); }
+        .modal-enter { animation: slideUp 0.4s cubic-bezier(0, 0, 0.2, 1) forwards; }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    </style>
+</head>
+<body class="pb-20">
+
+    <!-- Overlay Loja Fechada -->
+    <div id="closed-overlay" class="fixed inset-0 z-[100] bg-white/95 backdrop-blur-md hidden flex flex-col items-center justify-center p-8 text-center text-red-600">
+        <i data-lucide="door-closed" class="w-16 h-16 mb-4"></i>
+        <h2 class="text-3xl font-black">Loja Fechada</h2>
+        <p id="store-hours-display" class="text-xl font-bold mt-2">17:00 às 22:59</p>
+        <a href="https://wa.me/5547992647049" class="m3-button-filled mt-8 bg-[#25D366]">WHATSAPP</a>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-white sticky top-0 z-40 transition-shadow duration-300" id="main-header">
+        <div class="relative h-48 overflow-hidden">
+            <img id="store-banner" src="./menu/banner.png.jpeg" class="w-full h-full object-cover brightness-50" alt="Banner">
+            <div class="absolute inset-x-0 bottom-0 p-6 flex items-end gap-5">
+                <img id="store-logo" src="./menu/logo_mergulhao.png.jpeg" class="w-20 h-20 rounded-3xl border-4 border-white shadow-xl bg-white">
+                <div class="text-white pb-2">
+                    <h1 id="store-name" class="text-2xl font-black">Mergulhão Lancheria</h1>
+                    <div class="flex items-center gap-2 mt-1 opacity-90 text-sm font-medium">
+                        <i data-lucide="map-pin" class="w-4 h-4"></i>
+                        <span id="store-address">Blumenau - SC</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="category-tabs" class="flex overflow-x-auto hide-scroll px-4 bg-white border-b gap-2"></div>
+    </header>
+
+    <!-- Lista de Produtos -->
+    <main class="max-w-xl mx-auto px-4 py-6 pb-40">
+        <div id="product-list" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="col-span-full p-20 text-center animate-pulse">Carregando cardápio...</div>
+        </div>
+    </main>
+
+    <!-- Carrinho Flutuante -->
+    <div id="cart-fab" class="fixed bottom-8 inset-x-0 flex justify-center px-6 transition-all transform translate-y-32 z-50">
+        <button onclick="toggleCartModal()" class="fab-cart elevation-1 w-full max-w-sm">
+            <div id="cart-count" class="bg-[#6650a4] text-white rounded-lg w-8 h-8 flex items-center justify-center font-bold">0</div>
+            <div class="flex-1 text-left">
+                <p id="fab-total" class="font-extrabold text-lg">R$ 0,00</p>
+            </div>
+            <i data-lucide="shopping-bag" class="w-6 h-6"></i>
+        </button>
+    </div>
+
+    <!-- Modal do Carrinho -->
+    <div id="cart-modal" class="fixed inset-0 z-[60] hidden">
+        <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="toggleCartModal()"></div>
+        <div class="absolute inset-x-0 bottom-0 bg-white rounded-t-[32px] max-h-[92vh] flex flex-col modal-enter">
+            <div class="p-6 flex justify-between items-center border-b">
+                <h2 class="text-xl font-bold">Meu Pedido</h2>
+                <button onclick="toggleCartModal()"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </div>
+            <div id="cart-items" class="flex-1 overflow-y-auto p-6 space-y-6"></div>
+            <div class="p-6 border-t bg-gray-50 flex flex-col gap-4">
+                <input type="text" id="cust-name" placeholder="Seu Nome" class="w-full p-4 bg-white rounded-2xl border-2 border-gray-100 outline-none">
+                <select id="region-sel" onchange="updateCartUI()" class="w-full p-4 bg-white rounded-2xl border-2 border-gray-100 outline-none"></select>
+                <textarea id="cust-addr" placeholder="Endereço Completo" class="w-full p-4 bg-white rounded-2xl border-2 border-gray-100 outline-none" rows="2"></textarea>
+                <select id="pay-method" class="w-full p-4 bg-white rounded-2xl border-2 border-gray-100 outline-none">
+                    <option value="Pix">Pix</option>
+                    <option value="Dinheiro">Dinheiro</option>
+                    <option value="Cartão">Cartão</option>
+                </select>
+                <div class="flex justify-between items-center pt-4">
+                    <span class="text-xl font-bold">Total</span>
+                    <span id="sum-total" class="text-2xl font-black text-[#6650a4]">R$ 0,00</span>
+                </div>
+                <button onclick="submitToWhatsApp()" class="m3-button-filled w-full h-16 text-lg">PEDIR NO WHATSAPP</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script>
+        const SUPABASE_URL = "https://okzbejczgqtlzqmmcnmm.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_hGHBXqAU_Okn4asglAI43g_cjIZ1FeY";
+        const WHATS_NUM = "5547992647049";
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let products = [], regions = [], config = null, cart = [], activeCat = "";
+
+        async function loadData() {
+            try {
+                const { data: p } = await supabaseClient.from('products').select('*').eq('is_available', true);
+                const { data: r } = await supabaseClient.from('regions').select('*');
+                const { data: c } = await supabaseClient.from('store_config').select('*').eq('id', 1).single();
+                
+                products = p || []; regions = r || []; config = c;
+
+                applyConfig();
+                renderCategories();
+                renderProducts();
+                updateRegionSelect();
+            } catch (e) { console.error(e); }
+        }
+
+        function applyConfig() {
+            if (!config) return;
+            document.getElementById('store-name').innerText = config.name;
+            document.getElementById('store-address').innerText = config.address;
+            if (!config.is_open_manual) document.getElementById('closed-overlay').classList.remove('hidden');
+        }
+
+        function renderCategories() {
+            const uniqueCats = [...new Set(products.map(p => p.category))];
+            if (!activeCat) activeCat = uniqueCats[0];
+            document.getElementById('category-tabs').innerHTML = uniqueCats.map(c => `
+                <button onclick="changeCat('${c}')" id="tab-${c}" class="category-chip ${c===activeCat?'active':''}">${c}</button>
+            `).join('');
+        }
+
+        function changeCat(c) {
+            activeCat = c;
+            renderCategories();
+            renderProducts();
+        }
+
+        function renderProducts() {
+            const list = products.filter(p => p.category === activeCat);
+            document.getElementById('product-list').innerHTML = list.map(p => `
+                <div class="m3-card flex gap-4 p-4 elevation-1">
+                    <img src="${p.image_url}" class="w-24 h-24 rounded-2xl object-cover bg-gray-100">
+                    <div class="flex-1">
+                        <h3 class="font-bold text-lg uppercase">${p.name}</h3>
+                        <p class="text-xs text-gray-500 line-clamp-2">${p.description || ''}</p>
+                        <div class="flex justify-between items-center mt-3">
+                            <span class="font-black text-[#6650a4]">R$ ${p.price.toFixed(2)}</span>
+                            <button onclick="addToCart(${p.id})" class="m3-button-tonal scale-90">COMPRAR</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function updateRegionSelect() {
+            const sel = document.getElementById('region-sel');
+            sel.innerHTML = '<option value="0">Escolha o Bairro</option>' + 
+                regions.map(r => `<option value="${r.fee}">${r.neighborhood || r.name} (R$ ${r.fee})</option>`).join('');
+        }
+
+        function addToCart(id) {
+            const p = products.find(x => x.id === id);
+            const inCart = cart.find(x => x.id === id);
+            if (inCart) inCart.qty++; else cart.push({...p, qty: 1, obs: ""});
+            updateCartUI();
+        }
+
+        function updateCartUI() {
+            const sub = cart.reduce((a, b) => a + (b.price * b.qty), 0);
+            const deliv = parseFloat(document.getElementById('region-sel').value) || 0;
+            document.getElementById('cart-count').innerText = cart.reduce((a, b) => a + b.qty, 0);
+            document.getElementById('fab-total').innerText = `R$ ${sub.toFixed(2)}`;
+            document.getElementById('sum-total').innerText = `R$ ${(sub + deliv).toFixed(2)}`;
+            document.getElementById('cart-fab').style.transform = cart.length > 0 ? "translateY(0)" : "translateY(120%)";
+            renderCartItems();
+        }
+
+        function renderCartItems() {
+            document.getElementById('cart-items').innerHTML = cart.map((item, idx) => `
+                <div class="flex gap-4 border-b pb-4">
+                    <div class="flex-1 font-bold">${item.name}<p class="text-xs font-medium text-gray-400">R$ ${item.price.toFixed(2)}</p></div>
+                    <div class="flex items-center gap-3">
+                        <button onclick="qtyBtn(${idx}, -1)">-</button>
+                        <span>${item.qty}</span>
+                        <button onclick="qtyBtn(${idx}, 1)">+</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function qtyBtn(idx, d) { cart[idx].qty += d; if (cart[idx].qty <= 0) cart.splice(idx, 1); updateCartUI(); }
+        function toggleCartModal() { document.getElementById('cart-modal').classList.toggle('hidden'); }
+
+        async function submitToWhatsApp() {
+            const name = document.getElementById('cust-name').value;
+            const addr = document.getElementById('cust-addr').value;
+            if (!name || !addr) { alert("Preencha seu nome e endereço!"); return; }
+            
+            const itemsStr = cart.map(i => `${i.qty}x ${i.name}`).join(', ');
+            const sub = cart.reduce((a, b) => a + (b.price * b.qty), 0);
+            const fee = parseFloat(document.getElementById('region-sel').value);
+            const total = sub + fee;
+
+            await supabaseClient.from('orders').insert([{ customer: name, items: itemsStr, total, address: addr, status: 'Recebido' }]);
+            
+            let msg = `*Mergulhão Lancheria*\nPedido: ${itemsStr}\nTOTAL: R$ ${total.toFixed(2)}\nEndereço: ${addr}\nCliente: ${name}`;
+            window.open(`https://wa.me/${WHATS_NUM}?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        window.onload = loadData;
+    </script>
+</body>
+</html>
